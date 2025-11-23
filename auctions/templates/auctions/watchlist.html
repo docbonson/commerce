@@ -1,0 +1,49 @@
+{% extends "auctions/layout.html" %}
+
+{% block body %}
+    <div class="container">
+        <h2 class="mb-4">My Watchlist</h2>
+        
+        {% if listings %}
+            <div class="row">
+                {% for listing in listings %}
+                    <div class="col-md-6 col-lg-4 mb-4">
+                        <div class="card h-100">
+                            {% if listing.image_url %}
+                                <img src="{{ listing.image_url }}" class="card-img-top" alt="{{ listing.title }}" style="height: 200px; object-fit: cover;">
+                            {% else %}
+                                <div class="card-img-top bg-light d-flex align-items-center justify-content-center" style="height: 200px;">
+                                    <span class="text-muted">No Image</span>
+                                </div>
+                            {% endif %}
+                            <div class="card-body d-flex flex-column">
+                                <h5 class="card-title">{{ listing.title }}</h5>
+                                <p class="card-text flex-grow-1">{{ listing.description|truncatewords:20 }}</p>
+                                <p class="card-text"><strong>Current Price: ${{ listing.current_price }}</strong></p>
+                                <p class="card-text">
+                                    <small class="text-muted">
+                                        Category: {{ listing.category.name|default:"Uncategorized" }}
+                                    </small>
+                                </p>
+                                <p class="card-text">
+                                    <small class="text-muted">
+                                        Status: 
+                                        <span class="badge {% if listing.is_active %}badge-success{% else %}badge-secondary{% endif %}">
+                                            {% if listing.is_active %}Active{% else %}Closed{% endif %}
+                                        </span>
+                                    </small>
+                                </p>
+                                <a href="{% url 'listing_detail' listing.id %}" class="btn btn-primary mt-auto">View Listing</a>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="alert alert-info">
+                Your watchlist is empty. 
+                <a href="{% url 'index' %}">Browse active listings</a> and add some to your watchlist!
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

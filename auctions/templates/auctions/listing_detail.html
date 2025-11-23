@@ -1,0 +1,208 @@
+{% extends "auctions/layout.html" %}
+
+{% block body %}
+    <div class="container mt-4">
+        <!-- Success Messages -->
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <!-- Winner Notification -->
+        {% if has_won %}
+            <div class="alert alert-success text-center">
+                <h4>🎉 Congratulations! You won this auction! 🎉</h4>
+            </div>
+        {% endif %}
+
+        <!-- Closed Auction Notification -->
+        {% if not listing.is_active %}
+            <div class="alert alert-warning text-center">
+                <h4>This auction has ended</h4>
+                {% if listing.winner %}
+                    <p>Winner: <strong>{{ listing.winner.username }}</strong></p>
+                {% else %}
+                    <p>No bids were placed on this listing.</p>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <div class="row">
+            <!-- Listing Image -->
+            <div class="col-md-6">
+                {% if listing.image_url %}
+                    <img src="{{ listing.image_url }}" class="img-fluid rounded shadow" alt="{{ listing.title }}">
+                {% else %}
+                    <div class="bg-light rounded shadow d-flex align-items-center justify-content-center" style="height: 400px;">
+                        <span class="text-muted">No Image Available</span>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Listing Details -->
+            <div class="col-md-6">
+                <h2 class="mb-3">{{ listing.title }}</h2>
+                
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <p class="card-text">{{ listing.description }}</p>
+                        
+                        <div class="listing-details">
+                            <p><strong>Current Price:</strong> <span class="h4 text-primary">${{ listing.current_price }}</span></p>
+                            <p><strong>Starting Bid:</strong> ${{ listing.starting_bid }}</p>
+                            <p><strong>Category:</strong> {{ listing.category.name|default:"Uncategorized" }}</p>
+                            <p><strong>Listed by:</strong> {{ listing.creator.username }}</p>
+                            <p><strong>Status:</strong> 
+                                <span class="badge {% if listing.is_active %}badge-success{% else %}badge-secondary{% endif %}">
+                                    {% if listing.is_active %}Active{% else %}Closed{% endif %}
+                                </span>
+                            </p>
+                        </div>
+
+                        <!-- Watchlist Button -->
+                        {% if user.is_authenticated and listing.is_active %}
+                            <form method="post" class="mb-3">
+                                {% csrf_token %}
+                                {% if is_on_watchlist %}
+                                    <input type="hidden" name="watchlist_action" value="remove">
+                                    <button type="submit" class="btn btn-warning">Remove from Watchlist</button>
+                                {% else %}
+                                    <input type="hidden" name="watchlist_action" value="add">
+                                    <button type="submit" class="btn btn-outline-primary">Add to Watchlist</button>
+                                {% endif %}
+                            </form>
+                        {% endif %}
+
+                        <!-- Close Auction Button (for creator) -->
+                        {% if is_creator and listing.is_active %}
+                            <form method="post" action="{% url 'close_auction' listing.id %}" class="mb-3">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-danger">
+                                    {% if listing.bids.exists %}
+                                        Close Auction
+                                    {% else %}
+                                        Close Auction (No Bids)
+                                    {% endif %}
+                                </button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Bid Form -->
+                {% if user.is_authenticated and listing.is_active and not is_creator %}
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5>Place a Bid</h5>
+                        </div>
+                        <div class="card-body">
+                            <form method="post" action="{% url 'place_bid' listing.id %}">
+                                {% csrf_token %}
+                                <div class="form-group">
+                                    <label for="id_amount">Bid Amount ($):</label>
+                                    <input type="number" name="amount" step="0.01" min="0.01" class="form-control" placeholder="Enter your bid" required id="id_amount">
+                                    {% if highest_bid %}
+                                        <small class="form-text text-muted">
+                                            Minimum bid: ${{ highest_bid.amount|add:"0.01" }} (current highest bid + $0.01)
+                                        </small>
+                                    {% else %}
+                                        <small class="form-text text-muted">
+                                            Minimum bid: ${{ listing.starting_bid }} (starting bid)
+                                        </small>
+                                    {% endif %}
+                                </div>
+                                <button type="submit" class="btn btn-primary">Place Bid</button>
+                            </form>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Bids Section -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Bids ({{ bids.count }})</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if bids %}
+                            <div class="list-group">
+                                {% for bid in bids %}
+                                    <div class="list-group-item">
+                                        <div class="d-flex justify-content-between">
+                                            <div>
+                                                <strong>${{ bid.amount }}</strong> by {{ bid.bidder.username }}
+                                                {% if bid.bidder == listing.winner %}
+                                                    <span class="badge badge-success ml-2">Winner</span>
+                                                {% endif %}
+                                            </div>
+                                            <small class="text-muted">{{ bid.created_at|date:"M d, Y H:i" }}</small>
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <p class="text-muted">No bids yet. Be the first to bid!</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Comments Section -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5>Comments ({{ comments.count }})</h5>
+                    </div>
+                    <div class="card-body">
+                        <!-- Comment Form -->
+                        {% if user.is_authenticated %}
+                            <form method="post" action="{% url 'add_comment' listing.id %}" class="mb-4">
+                                {% csrf_token %}
+                                <div class="form-group">
+                                    <textarea name="content" rows="3" class="form-control" placeholder="Add your comment here..." required id="id_content"></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary">Add Comment</button>
+                            </form>
+                        {% endif %}
+
+                        <!-- Comments List -->
+                        {% if comments %}
+                            <div class="comments">
+                                {% for comment in comments %}
+                                    <div class="media mb-3">
+                                        <div class="media-body">
+                                            <h6 class="mt-0">{{ comment.commenter.username }}</h6>
+                                            <p>{{ comment.content }}</p>
+                                            <small class="text-muted">{{ comment.created_at|date:"M d, Y H:i" }}</small>
+                                        </div>
+                                    </div>
+                                    {% if not forloop.last %}<hr>{% endif %}
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <p class="text-muted">No comments yet.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Back Button -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <a href="{% url 'index' %}" class="btn btn-secondary">Back to Active Listings</a>
+            </div>
+        </div>
+    </div>
+{% endblock %}
